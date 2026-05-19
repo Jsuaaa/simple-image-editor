@@ -1,0 +1,46 @@
+{
+  "$schema_comment": "Hooks que automatizan la verificación. El harness los ejecuta, no el agente, así que no se pueden saltar.",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -f src-tauri/Cargo.toml ] && command -v cargo >/dev/null 2>&1; then cargo test --manifest-path src-tauri/Cargo.toml --quiet 2>&1 | tail -5; else echo '[hook] cargo o src-tauri/ no disponibles todavía'; fi",
+            "description": "Tras editar archivos, corre los tests de Rust y muestra el resumen."
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./init.sh > /tmp/harness_init.log 2>&1 && echo '[harness] init.sh OK' || (echo '[harness] init.sh FALLÓ — revisa /tmp/harness_init.log antes de cerrar' && cat /tmp/harness_init.log | tail -25)",
+            "description": "Antes de cerrar la sesión, fuerza una verificación completa."
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(./init.sh)",
+      "Bash(cargo check*)",
+      "Bash(cargo test*)",
+      "Bash(cargo build*)",
+      "Bash(cargo fmt*)",
+      "Bash(cargo clippy*)",
+      "Bash(pnpm install)",
+      "Bash(pnpm add*)",
+      "Bash(pnpm test*)",
+      "Bash(pnpm run*)",
+      "Bash(pnpm tauri*)",
+      "Bash(pnpm dev*)",
+      "Bash(pnpm build*)",
+      "Bash(pnpm exec*)"
+    ]
+  }
+}

@@ -1,0 +1,177 @@
+{
+  "project": "simple-image-editor",
+  "description": "Editor de imágenes sencillo de escritorio construido con Tauri. Sirve como ejemplo de Harness Engineering aplicado a una app cross-platform.",
+  "rules": {
+    "one_feature_at_a_time": true,
+    "require_tests_to_close": true,
+    "valid_status": ["pending", "in_progress", "done", "blocked"]
+  },
+  "features": [
+    {
+      "id": 1,
+      "name": "bootstrap_tauri",
+      "title": "Bootstrap del proyecto Tauri",
+      "description": "Inicializar el esqueleto Tauri (Rust + frontend mínimo) sin añadir lógica de aplicación. Debe quedar compilable y ejecutable.",
+      "acceptance": [
+        "Existe src-tauri/Cargo.toml con dependencias mínimas de Tauri 2.x",
+        "Existe src-tauri/src/main.rs con un comando `greet` de ejemplo",
+        "Existe package.json con scripts `tauri dev` y `tauri build`",
+        "Existe src/ con un index.html mínimo que renderiza 'Hello, simple-image-editor'",
+        "`cargo check --manifest-path src-tauri/Cargo.toml` termina sin errores",
+        "src-tauri/tests/ contiene al menos un test trivial que pasa con `cargo test`"
+      ],
+      "status": "done"
+    },
+    {
+      "id": 2,
+      "name": "app_shell",
+      "title": "Shell de la aplicación",
+      "description": "Layout principal con barra superior (acciones) y área central (canvas vacío). Sin lógica de imagen todavía.",
+      "acceptance": [
+        "src/index.html (o equivalente) define una barra superior con botones placeholder: Abrir, Redimensionar, Recortar, Quitar fondo, Forma, Exportar",
+        "El área central contiene un <canvas id=\"editor\"> que ocupa el espacio disponible",
+        "El estilo es responsive: redimensionar la ventana no rompe el layout",
+        "Cada botón tiene un id estable (ej. btn-open) para que los tests de UI puedan localizarlos",
+        "Smoke test manual documentado en progress/impl_app_shell.md: capturar pantalla del layout"
+      ],
+      "status": "done"
+    },
+    {
+      "id": 3,
+      "name": "image_load",
+      "title": "Cargar imagen desde disco",
+      "description": "Comando Tauri que abre un file dialog, lee la imagen (PNG/JPG/WebP) y la devuelve al frontend como bytes + metadatos (ancho, alto, formato).",
+      "acceptance": [
+        "Existe src-tauri/src/commands/image_load.rs con #[tauri::command] load_image",
+        "El comando devuelve una struct { width: u32, height: u32, format: String, data: Vec<u8> }",
+        "Formatos soportados: PNG, JPG, WebP",
+        "Rechazar archivos > 50 MB con error claro",
+        "src-tauri/tests/image_load_test.rs cubre: cargar PNG válido, cargar JPG válido, rechazar archivo inexistente, rechazar formato no soportado",
+        "Los tests usan tempfile::TempDir e imágenes generadas in-memory con el crate `image`"
+      ],
+      "status": "done"
+    },
+    {
+      "id": 4,
+      "name": "image_preview",
+      "title": "Mostrar imagen cargada en el canvas",
+      "description": "Cuando el comando load_image devuelve datos, el frontend pinta la imagen en el canvas central respetando aspect ratio.",
+      "acceptance": [
+        "Al pulsar 'Abrir' y seleccionar una imagen, esta aparece en <canvas id=\"editor\">",
+        "La imagen se escala para caber sin distorsión (preserva aspect ratio)",
+        "Si la imagen es más grande que el canvas, se reduce; si es más pequeña, no se amplía",
+        "El módulo de UI que pinta vive en src/lib/preview.{js|ts} con función pure renderPreview(canvas, imageData)",
+        "Test unitario de renderPreview con un canvas off-screen y un ImageData mockeado (1x1 rojo, 2x2 ajedrez)"
+      ],
+      "status": "done"
+    },
+    {
+      "id": 5,
+      "name": "resize_image",
+      "title": "Cambiar resolución",
+      "description": "Operación de backend que recibe bytes + nuevo ancho/alto y devuelve los bytes de la imagen redimensionada.",
+      "acceptance": [
+        "Existe src-tauri/src/commands/resize.rs con #[tauri::command] resize_image(data, width, height, keep_aspect)",
+        "Si keep_aspect == true: se calcula el alto a partir del ancho preservando ratio (o viceversa si el alto fue el solicitado)",
+        "Algoritmo de interpolación: Lanczos3 por defecto (vía crate `image`)",
+        "Rechaza width/height <= 0 con error claro",
+        "src-tauri/tests/resize_test.rs cubre: reducción, ampliación, keep_aspect true/false, error con dimensiones inválidas",
+        "El frontend conecta un diálogo modal (input ancho/alto + checkbox keep_aspect) al botón 'Redimensionar'"
+      ],
+      "status": "done"
+    },
+    {
+      "id": 6,
+      "name": "crop_image",
+      "title": "Recortar imagen rectangular",
+      "description": "Selección rectangular interactiva en el canvas y comando de backend que recorta los bytes a esa región.",
+      "acceptance": [
+        "Al pulsar 'Recortar', el cursor entra en modo selección; arrastrar pinta el rectángulo de selección",
+        "Confirmar la selección invoca crop_image(data, x, y, width, height) en el backend",
+        "El backend valida que la región esté dentro de la imagen original; si no, error",
+        "src-tauri/src/commands/crop.rs implementa el comando",
+        "Tests Rust cubren: recorte válido, recorte fuera de bounds, recorte 0x0",
+        "Test de UI manual documentado: cargar imagen, recortar mitad superior, verificar que el preview se actualiza"
+      ],
+      "status": "done"
+    },
+    {
+      "id": 7,
+      "name": "remove_background",
+      "title": "Quitar el fondo de una imagen",
+      "description": "Comando que detecta el fondo (algoritmo simple basado en color dominante de bordes o lib externa) y devuelve la imagen con transparencia.",
+      "acceptance": [
+        "Existe src-tauri/src/commands/remove_bg.rs con #[tauri::command] remove_background(data)",
+        "La elección entre algoritmo manual (color de bordes + flood fill) o un crate (ej. rembg-rs) está justificada en progress/research_remove_background.md",
+        "El resultado es una imagen PNG con canal alpha donde antes había fondo",
+        "Tests Rust con imágenes sintéticas: fondo blanco uniforme + objeto rojo → píxeles blancos pasan a alpha=0",
+        "El frontend muestra un spinner mientras dura la operación (puede tardar varios segundos)",
+        "El resultado se renderiza con un patrón de tablero de ajedrez de fondo para evidenciar la transparencia"
+      ],
+      "status": "done"
+    },
+    {
+      "id": 8,
+      "name": "shape_mask",
+      "title": "Recortar en formas (óvalo, triángulo, círculo)",
+      "description": "Aplica una máscara con forma geométrica a la imagen y devuelve el resultado con transparencia fuera de la forma.",
+      "acceptance": [
+        "Existe src-tauri/src/commands/shape_mask.rs con #[tauri::command] apply_shape_mask(data, shape, params)",
+        "Formas soportadas: \"circle\", \"ellipse\", \"triangle\", \"rounded_rect\"",
+        "params es un JSON con los parámetros propios de cada forma (radio, vértices, etc.)",
+        "El píxel queda intacto si está dentro de la forma, alpha=0 si está fuera",
+        "Tests Rust con imágenes sintéticas comprueban: 4 esquinas transparentes para círculo inscrito; vértice superior visible para triángulo",
+        "El frontend ofrece un selector de forma y un diálogo de parámetros básico"
+      ],
+      "status": "done"
+    },
+    {
+      "id": 9,
+      "name": "export_image",
+      "title": "Exportar imagen editada a disco",
+      "description": "Comando que serializa la imagen actual en disco con formato y calidad configurables.",
+      "acceptance": [
+        "Existe src-tauri/src/commands/export.rs con #[tauri::command] export_image(data, format, quality, path)",
+        "Formatos soportados: PNG (sin calidad), JPG (calidad 1-100), WebP (calidad 1-100)",
+        "Si el path ya existe, retornar error sin sobrescribir (el frontend debe confirmar antes de reintentar con force=true)",
+        "Tests Rust cubren: exportar PNG, exportar JPG con calidad 80, error si path existe, error si calidad fuera de rango",
+        "El frontend conecta un file save dialog al botón 'Exportar'"
+      ],
+      "status": "done"
+    },
+    {
+      "id": 10,
+      "name": "undo_redo",
+      "title": "Historial undo/redo",
+      "description": "Mantener un stack de operaciones aplicadas que permita deshacer y rehacer.",
+      "acceptance": [
+        "El estado de la app (frontend) guarda un array de snapshots de imagen + índice actual",
+        "Ctrl/Cmd+Z deshace, Ctrl/Cmd+Shift+Z rehace; ambos también disponibles como botones",
+        "Tras N=20 operaciones se descarta la más antigua (límite de memoria)",
+        "Cada operación nueva tras un undo invalida el historial posterior (comportamiento estándar)",
+        "Test unitario del módulo history (src/lib/history.{js|ts}) cubriendo: push, undo, redo, undo más allá del inicio, redo más allá del final, invalidación tras nueva op"
+      ],
+      "status": "done"
+    },
+    {
+      "id": 11,
+      "name": "react_ui_revamp",
+      "title": "Migrar el frontend a React + Tailwind con el diseño Pro",
+      "description": "Reemplazar el frontend vanilla TS por React 18 + Tailwind, conservando intactos src/lib/* (lógica pura). Implementar la variante Pro del diseño en ~/Downloads/simple-image-editor (tool rail 72px + canvas + inspector 248px + status bar). Tema claro/oscuro con toggle persistido. Iconos portados desde icons.jsx. Trabajo descompuesto en 9 sub-features secuenciales: react_bootstrap, react_theme_tokens, react_layout_shell, react_canvas_integration, react_tools_wiring, react_dialogs, react_crop_mode, react_inspector_state, react_polish_tests.",
+      "acceptance": [
+        "package.json declara react, react-dom, @vitejs/plugin-react, tailwindcss, postcss, autoprefixer, @testing-library/react, @testing-library/jest-dom, @testing-library/user-event",
+        "Existe tailwind.config.ts con darkMode: 'class' y tokens del diseño (surface, border, text, muted, accent para light y dark)",
+        "src/main.tsx monta <App/> en #root; src/index.html ya no carga main.ts",
+        "src/components/icons.tsx exporta los 24 iconos del diseño",
+        "Layout Pro implementado: Titlebar, ToolRail, Toolbar, Canvas, Inspector, StatusBar, EmptyState",
+        "Toggle claro/oscuro funciona y persiste en localStorage; clase 'dark' se aplica sobre <html>",
+        "Todas las operaciones existentes siguen funcionando: load, resize, crop, remove_bg, shape_mask, export, undo/redo",
+        "src/lib/* permanece intacto (api, preview, history, selection, decode, export, types)",
+        "Archivos vanilla obsoletos eliminados (main.ts, components/*.ts antiguos, tests de componentes vanilla)",
+        "docs/architecture.md y docs/conventions.md actualizados para reflejar React + Tailwind",
+        "./init.sh termina verde; tests RTL pasan en vitest"
+      ],
+      "status": "done"
+    }
+  ]
+}

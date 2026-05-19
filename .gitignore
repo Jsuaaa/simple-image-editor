@@ -1,0 +1,52 @@
+# Rust / Tauri
+src-tauri/target/
+src-tauri/Cargo.lock
+
+# Node
+node_modules/
+dist/
+build/
+.npm/
+.pnpm-store/
+
+# Lockfiles del frontend (decisión: trackeamos package-lock.json una vez se introduzca)
+# npm-debug.log*
+# yarn-debug.log*
+# yarn-error.log*
+
+# Imágenes binarias de prueba (los fixtures deben generarse en memoria o en /tmp)
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+*.bmp
+# Excepciones: icono e logo deliberados
+!src-tauri/icons/**
+!src/assets/logo.*
+
+# Editor / sistema
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.tmp
+
+# Logs del init.sh
+/tmp/harness_init.log
+
+# Entornos virtuales (por si alguien usa python)
+.venv/
+__pycache__/
+*.py[cod]
+
+# Tauri 2.x generated code
+src-tauri/gen/
+
+# Env locales
+.env
+.env.*
+!.env.example
+
+# TypeScript incremental
+*.tsbuildinfo
